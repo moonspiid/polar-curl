@@ -303,7 +303,10 @@ export function startGame(canvas) {
         }
       }
       processEvents(state, events, audio);
+      const live = state.activeStone && state.activeStone.active;
+      audio.glide(live ? Math.hypot(state.activeStone.vx, state.activeStone.vy) : 0);
       if (settled || deliveryElapsed > 13) {
+        audio.glideStop();
         audio.sweepStop();
         state.sweeping = false;
         finishDelivery(state);
