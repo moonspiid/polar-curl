@@ -1,11 +1,11 @@
 // Polar Curl — main loop, turn orchestration and genuine screenshot presets.
 import { PHYSICS, RINK, VIEW, ENDS, STONES_PER_TEAM, TEAMS, clamp } from './config.js';
 import { stepStones } from './physics.js';
-import { createMatch, currentTeam, createDelivery, launchStone, finishDelivery, advanceEnd } from './state.js';
+import { createMatch, currentTeam, createDelivery, launchStone, finishDelivery, advanceEnd, simulateDelivery } from './state.js';
 import { chooseAIShot } from './ai.js';
 import { scoreEnd } from './scoring.js';
 import { drawEnvironment, drawSheetMarkings } from './render-ice.js';
-import { drawMagnetArcs, drawStones, drawBrushTrail, drawParticles, drawShockwaves, addImpactParticles, addSweepSparks, updateEffects } from './render-effects.js';
+import { drawPolarityHalos, drawMagnetArcs, drawStones, drawBrushTrail, drawParticles, drawShockwaves, addImpactParticles, addSweepSparks, updateEffects } from './render-effects.js';
 import { drawTopHud, drawLineScore, drawActionBanner, drawBottomControls, drawEndOverlay } from './render-hud.js';
 import { createAudio } from './audio.js';
 import { installInput } from './input.js';
@@ -18,13 +18,17 @@ function render(ctx, state) {
   ctx.translate(VIEW.width / 2 + shakeX, 360 + shakeY);
   ctx.scale(state.camera.zoom, state.camera.zoom);
   ctx.translate(-state.camera.cx, -state.camera.cy);
+  const clean = Boolean(state.presentation?.cleanFinal);
   drawEnvironment(ctx, state);
   drawSheetMarkings(ctx, state);
-  drawBrushTrail(ctx, state.brushMarks);
-  drawMagnetArcs(ctx, state.stones, state.clock);
-  drawShockwaves(ctx, state.shockwaves);
-  drawStones(ctx, state);
-  drawParticles(ctx, state.particles);
+  if (!clean) {
+    drawBrushTrail(ctx, state.brushMarks);
+    drawPolarityHalos(ctx, state.stones, state.clock);
+    drawMagnetArcs(ctx, state.stones, state.clock);
+    drawShockwaves(ctx, state.shockwaves);
+  }
+  drawStones(ctx, state, { halos: !clean, sweeper: state.sweeping || state.presentation?.sweeper });
+  if (!clean) drawParticles(ctx, state.particles);
   ctx.restore();
   drawTopHud(ctx, state);
   drawLineScore(ctx, state);
@@ -60,6 +64,7 @@ export function runScriptedDelivery(state, opts, cfg = {}) {
   const sweepTo = cfg.sweepTo ?? Infinity;
   let acc = 0;
   let impactFound = false;
+  let impactTime = null;
   while (acc < maxTime) {
     const sweeping = acc >= sweepFrom && acc <= sweepTo;
     stepStones(state.stones, PHYSICS.dt, events, sweeping ? { sweeping: true } : null);
@@ -67,11 +72,13 @@ export function runScriptedDelivery(state, opts, cfg = {}) {
       state.brushMarks.push({ x: delivery.stone.x, y: delivery.stone.y, age: 0 });
       if (Math.floor(acc * 60) % 5 === 0) addSweepSparks(state, delivery.stone.x, delivery.stone.y);
     }
-    if (cfg.stopAtImpact && events.some((e) => e.type === 'impact' && e.impulse > 130)) {
+    if (cfg.stopAtImpact && impactTime === null && events.some((e) => e.type === 'impact' && e.impulse > 130)) {
       impactFound = true;
-      break;
+      impactTime = acc;
+      if (cfg.afterImpact === undefined) break;
     }
-    if (state.stones.every((s) => !s.moving)) break;
+    if (impactTime !== null && cfg.afterImpact !== undefined && acc >= impactTime + cfg.afterImpact) break;
+    if (impactTime === null && state.stones.every((s) => !s.moving)) break;
     acc += PHYSICS.dt;
     state.clock += PHYSICS.dt;
   }
@@ -82,13 +89,21 @@ export function runScriptedDelivery(state, opts, cfg = {}) {
 }
 
 export function setupShot(state, shot) {
-  state.muted = true;
+  state.muted = false;
   state.clock = 0;
   state.camera = { zoom: 1, cx: 640, cy: 360 };
-  state.end = 3;
-  state.hammer = 'cinder';
+  state.presentation = { cleanFinal: false, sweeper: false, showReady: false };
+  state.predictedPath = null;
+  state.readyStone = null;
+  state.shockwaves = [];
+  state.particles = [];
+  state.brushMarks = [];
 
   if (shot === 1) {
+    // Wide aiming view: both teams around the house, a ready stone on the hack,
+    // and a predicted curved trajectory computed by the real physics engine.
+    state.end = 3;
+    state.hammer = 'cinder';
     state.scores = { cinder: 2, north: 1 };
     state.lineScore = { cinder: [1, 0, 0, 0, 0, 0], north: [0, 1, 0, 0, 0, 0] };
     const script = [
@@ -100,56 +115,71 @@ export function setupShot(state, shot) {
       { team: 'cinder', weightIndex: 2, aimY: 366, polarity: -1, curlSign: -1 },
     ];
     for (const opts of script) runScriptedDelivery(state, opts);
-    runScriptedDelivery(
-      state,
-      { team: 'north', weightIndex: 1, aimY: 345, polarity: -1, curlSign: -1 },
-      { sweepFrom: 1.0, sweepTo: 2.3, maxTime: 2.25 },
-    );
-    state.banner = { title: 'MAGNETIC DRAW', sub: 'END 3/6  ·  HAMMER: CINDER', until: 9999 };
+    state.phase = 'aim';
+    state.deliveryIndex = 7; // cinder's turn
+    state.presentation.showReady = true;
+    state.readyStone = { x: RINK.launchX, y: RINK.centerY };
+    state.weightIndex = 1;
+    state.polarity = 1;
+    state.curlSign = -1;
+    state.aimY = 368;
+    const predicted = simulateDelivery(state, createDelivery(state, { team: 'cinder', weightIndex: 1, aimY: 368, polarity: 1, curlSign: -1 }));
+    state.predictedPath = predicted.path;
+    state.banner = { title: 'LINE UP THE ARC', sub: 'OPPOSITES ATTRACT · SAME REPEL', until: 9999 };
     return;
   }
 
   if (shot === 2) {
+    // Two north stones struck and visibly ejected with motion streaks.
+    state.end = 4;
+    state.hammer = 'cinder';
     state.scores = { cinder: 2, north: 2 };
     state.lineScore = { cinder: [1, 0, 1, 0, 0, 0], north: [0, 1, 1, 0, 0, 0] };
-    state.end = 4;
-    runScriptedDelivery(state, { team: 'north', weightIndex: 1, aimY: 344, polarity: 1, curlSign: -1 });
-    runScriptedDelivery(state, { team: 'cinder', weightIndex: 0, aimY: 430, polarity: 1, curlSign: 1 });
-    runScriptedDelivery(state, { team: 'north', weightIndex: 1, aimY: 368, polarity: 1, curlSign: -1 });
-    runScriptedDelivery(state, { team: 'cinder', weightIndex: 0, aimY: 300, polarity: -1, curlSign: -1 });
+    runScriptedDelivery(state, { team: 'north', weightIndex: 1, aimY: 335, polarity: 1, curlSign: -1 });
+    runScriptedDelivery(state, { team: 'north', weightIndex: 1, aimY: 362, polarity: 1, curlSign: -1 });
     const hit = runScriptedDelivery(
       state,
-      { team: 'cinder', weightIndex: 3, aimY: 356, polarity: -1, curlSign: -1 },
-      { stopAtImpact: true, maxTime: 6 },
+      { team: 'cinder', weightIndex: 3, aimY: 336, polarity: 1, curlSign: 1 },
+      { stopAtImpact: true, afterImpact: 0.72, maxTime: 6 },
     );
     const impact = hit.events.find((e) => e.type === 'impact' && e.impulse > 130);
-    const cx = impact ? clamp(impact.x, 500, 900) : 900;
-    const cy = impact ? clamp(impact.y, 260, 460) : 360;
-    state.camera = { zoom: 1.85, cx: clamp(cx - 30, 520, 930), cy: clamp(cy + 5, 280, 430) };
-    state.shockwaves.push({ x: impact ? impact.x : cx, y: impact ? impact.y : cy, age: 0.24, life: 0.75, maxR: 155, color: '#ffd98a' });
-    state.banner = { title: 'DOUBLE TAKEOUT!', sub: 'OPPOSITE POLES · FULL IMPACT', until: 9999 };
+    const ix = impact ? impact.x : 990;
+    const iy = impact ? impact.y : 360;
+    state.phase = 'delivery';
+    state.camera = { zoom: 1.15, cx: 790, cy: 360 };
+    state.shockwaves.push({ x: ix, y: iy, age: 0.26, life: 0.9, maxR: 150, color: '#ffd98a' });
+    state.banner = { title: 'DOUBLE TAKEOUT!', sub: 'TWO STONES EJECTED · MAGNETIC HIT', until: 9999 };
     return;
   }
 
   if (shot === 3) {
+    // Sweeper with broom in front of the stone; bristle track distinct from field arcs.
+    state.end = 4;
+    state.hammer = 'cinder';
     state.scores = { cinder: 3, north: 2 };
     state.lineScore = { cinder: [1, 0, 1, 1, 0, 0], north: [0, 1, 1, 0, 0, 0] };
-    state.end = 4;
     runScriptedDelivery(state, { team: 'north', weightIndex: 1, aimY: 352, polarity: -1, curlSign: -1 });
     runScriptedDelivery(state, { team: 'cinder', weightIndex: 1, aimY: 392, polarity: 1, curlSign: 1 });
     runScriptedDelivery(state, { team: 'north', weightIndex: 1, aimY: 330, polarity: -1, curlSign: -1 });
     runScriptedDelivery(state, { team: 'cinder', weightIndex: 2, aimY: 374, polarity: 1, curlSign: -1 });
+    state.particles = [];
+    state.brushMarks = [];
+    state.shockwaves = [];
     const sweeping = runScriptedDelivery(
       state,
       { team: 'north', weightIndex: 1, aimY: 358, polarity: 1, curlSign: 1 },
-      { sweepFrom: 0.35, sweepTo: 2.4, maxTime: 2.4 },
+      { sweepFrom: 0.35, sweepTo: 2.4, maxTime: 2.35 },
     );
-    state.camera = { zoom: 1.42, cx: 760, cy: 360 };
-    state.banner = { title: 'SWEEP THE ARC', sub: sweeping.delivery.polarity === 1 ? 'GOLD = ATTRACT · CYAN = REPEL' : '', until: 9999 };
+    state.activeStone = sweeping.delivery.stone;
+    state.phase = 'delivery';
+    state.sweeping = true;
+    state.presentation.sweeper = true;
+    state.camera = { zoom: 1.26, cx: 760, cy: 360 };
+    state.banner = { title: 'SWEEP THE ARC', sub: 'BRUSH LANE STRAIGHTENS THE CURL', until: 9999 };
     return;
   }
 
-  // Shot 4: full six-end match played by the same physics engine, then the final scorecard.
+  // Shot 4: full six-end match played by the same physics engine, then a clean final scorecard.
   state.end = 1;
   state.scores = { cinder: 0, north: 0 };
   state.lineScore = { cinder: [], north: [] };
@@ -163,8 +193,8 @@ export function setupShot(state, shot) {
     for (let d = 0; d < STONES_PER_TEAM * 2; d++) {
       const hammer = state.hammer;
       const team = d % 2 === 0 ? (hammer === 'cinder' ? 'north' : 'cinder') : (hammer === 'cinder' ? 'cinder' : 'north');
-      const offset = [-1, -0.5, 0, 0.5, 1][(d + end) % 5] * 33;
-      const aimY = RINK.centerY + (team === 'cinder' ? offset * 0.65 : -offset * 1.2);
+      const offset = [-1, -0.5, 0, 0.5, 1][(d + end) % 5] * 34;
+      const aimY = RINK.centerY + (team === 'cinder' ? offset * 0.7 : -offset * 1.2);
       const weightIndex = d % 4 === 3 ? 3 : d % 2 ? 2 : 1;
       runScriptedDelivery(state, {
         team,
@@ -184,8 +214,9 @@ export function setupShot(state, shot) {
     state.lastEnd = res;
   }
   state.phase = 'match';
+  state.presentation.cleanFinal = true;
   state.camera = { zoom: 1, cx: 640, cy: 360 };
-  state.banner = { title: 'FINAL SCORECARD', sub: 'POLAR CURL · 6 ENDS', until: 9999 };
+  state.banner = null;
 }
 
 export function startGame(canvas) {
@@ -194,13 +225,15 @@ export function startGame(canvas) {
   const seed = Number(params.get('seed')) || 20261229;
   const state = createMatch(seed);
   const audio = createAudio();
-  const presetMode = params.has('shot');
-  state.muted = presetMode;
-  audio.setMuted(presetMode);
+  // Sound stays on by default; WebAudio is unlocked only on the first user gesture.
+  state.muted = false;
+  audio.setMuted(false);
 
   let acc = 0;
   let deliveryElapsed = 0;
   let magnetPlayed = false;
+  let lastAimSig = '';
+  let lastPredict = 0;
 
   installInput(canvas, state, audio, () => {
     acc = 0;
@@ -221,6 +254,17 @@ export function startGame(canvas) {
     last = now;
     state.clock += dt;
 
+    if (state.phase === 'aim' && currentTeam(state) === state.playerTeam) {
+      const sig = `${state.aimY}|${state.weightIndex}|${state.polarity}|${state.curlSign}|${state.stones.length}`;
+      if (sig !== lastAimSig && now - lastPredict > 180) {
+        lastAimSig = sig;
+        lastPredict = now;
+        state.predictedPath = simulateDelivery(state, createDelivery(state, { team: state.playerTeam })).path;
+      }
+    } else {
+      state.predictedPath = null;
+    }
+
     if (state.phase === 'aim' && currentTeam(state) === 'north' && !state.aiThinking) {
       state.aiThinking = true;
       setTimeout(() => {
@@ -231,7 +275,7 @@ export function startGame(canvas) {
           acc = 0;
           deliveryElapsed = 0;
           magnetPlayed = false;
-          state.banner = { title: choice.polarity === 1 ? 'AI: ATTRACT' : 'AI: REPEL', sub: 'NORTH SKIP CALLS THE SHOT', until: state.clock + 1.3 };
+          state.banner = { title: choice.polarity === 1 ? 'AI: PÔLE +' : 'AI: PÔLE −', sub: 'NORTH SKIP CALLS THE SHOT', until: state.clock + 1.3 };
           audio.release(delivery.polarity);
         }
         state.aiThinking = false;

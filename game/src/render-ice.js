@@ -145,8 +145,21 @@ export function drawSheetMarkings(ctx, state) {
     ctx.fillRect(launchX - 52, centerY + dy - 4, 26, 8);
   }
 
-  // Aim guide while player is aiming.
-  if (state.phase === 'aim' && state.aimX > launchX) {
+  // Predicted trajectory (real physics simulation) while player is aiming.
+  if (state.predictedPath && state.predictedPath.length > 2) {
+    ctx.save();
+    ctx.setLineDash([11, 9]);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = state.polarity === 1 ? 'rgba(255,181,82,0.9)' : 'rgba(45,225,215,0.9)';
+    ctx.beginPath();
+    ctx.moveTo(state.predictedPath[0].x, state.predictedPath[0].y);
+    for (let i = 1; i < state.predictedPath.length; i++) ctx.lineTo(state.predictedPath[i].x, state.predictedPath[i].y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const last = state.predictedPath[state.predictedPath.length - 1];
+    ring(ctx, last.x, last.y, 15, null, state.polarity === 1 ? '#ffb43c' : '#2ee1d5');
+    ctx.restore();
+  } else if (state.phase === 'aim' && state.aimX > launchX) {
     ctx.save();
     ctx.setLineDash([12, 10]);
     ctx.lineWidth = 3;
@@ -157,6 +170,38 @@ export function drawSheetMarkings(ctx, state) {
     ctx.stroke();
     ctx.setLineDash([]);
     ring(ctx, state.aimX, state.aimY, 14, null, state.polarity === 1 ? '#ffb43c' : '#2ee1d5');
+    ctx.restore();
+  }
+  if (state.presentation?.showReady && state.readyStone) {
+    const s = state.readyStone;
+    ctx.save();
+    ctx.fillStyle = 'rgba(16,40,64,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(s.x + 4, s.y + 6, RINK.stoneR, RINK.stoneR * 0.86, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const grad = ctx.createRadialGradient(s.x - 7, s.y - 8, 3, s.x, s.y, RINK.stoneR);
+    grad.addColorStop(0, '#ff9a7d');
+    grad.addColorStop(0.45, '#c8343c');
+    grad.addColorStop(1, '#7c1620');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, RINK.stoneR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7c1620';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(9,20,34,0.86)';
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 10.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffc552';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    ctx.fillStyle = '#ffc552';
+    ctx.font = '900 19px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('+', s.x, s.y + 1);
     ctx.restore();
   }
 }

@@ -35,8 +35,14 @@ export function installInput(canvas, state, audio, onRelease) {
 
   canvas.addEventListener('mousedown', (ev) => {
     ev.preventDefault();
+    audio.unlock();
     const p = toLogical(ev);
     state.pointer = p;
+    const b = state.ui.mute;
+    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) {
+      state.muted = audio.toggle();
+      return;
+    }
     if (state.phase === 'delivery') {
       state.sweeping = true;
       audio.sweepStart();
@@ -53,6 +59,7 @@ export function installInput(canvas, state, audio, onRelease) {
   });
 
   window.addEventListener('keydown', (ev) => {
+    audio.unlock();
     const k = ev.key.toLowerCase();
     if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) ev.preventDefault();
     if (k >= '1' && k <= String(WEIGHTS.length)) {
@@ -81,8 +88,7 @@ export function installInput(canvas, state, audio, onRelease) {
     } else if (k === 'enter') {
       tryRelease();
     } else if (k === 'm') {
-      state.muted = !state.muted;
-      audio.setMuted(state.muted);
+      state.muted = audio.toggle();
     } else if (k === 'r') {
       window.location.reload();
     }

@@ -65,6 +65,8 @@ function resolveCollision(a, b, events, dt) {
   b.vy += impulse * ny;
   a.spin *= 0.72;
   b.spin *= 0.72;
+  a.moving = true;
+  b.moving = true;
   a.impacts++;
   b.impacts++;
   if (events && impulse > 45) {

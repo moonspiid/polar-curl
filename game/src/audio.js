@@ -52,9 +52,19 @@ export function createAudio() {
   }
 
   return {
+    unlock() {
+      // Browsers block WebAudio before a user gesture; call this from the first click/key.
+      ensure();
+    },
     setMuted(v) {
       muted = v;
       if (slideGain && ctx) slideGain.gain.value = 0;
+    },
+    toggle() {
+      muted = !muted;
+      if (muted) this.sweepStop();
+      else ensure();
+      return muted;
     },
     release(polarity) {
       tone(polarity === 1 ? 330 : 294, 0.28, 'triangle', 0.12, polarity === 1 ? 495 : 220);

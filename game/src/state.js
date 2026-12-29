@@ -37,6 +37,9 @@ export function createMatch(seed = 20261229) {
     lastEnd: null,
     muted: false,
     aiThinking: false,
+    predictedPath: null,
+    presentation: { cleanFinal: false, sweeper: false, showReady: false },
+    ui: { mute: { x: 276, y: 15, w: 108, h: 52 } },
   };
   return state;
 }
@@ -89,12 +92,14 @@ export function simulateDelivery(state, delivery, maxSeconds = 14) {
   const stone = { ...delivery.stone, brush: [] };
   clone.push(stone);
   const events = [];
+  const path = [{ x: stone.x, y: stone.y }];
   const steps = Math.ceil(maxSeconds / (1 / 60));
   for (let i = 0; i < steps; i++) {
     const done = stepStones(clone, 1 / 60, events, null);
-    if (done) break;
+    if (i % 6 === 0 && stone.active) path.push({ x: stone.x, y: stone.y });
+    if (done || !stone.active) break;
   }
-  return { stones: clone, events, stone };
+  return { stones: clone, events, stone, path };
 }
 
 export function finishDelivery(state) {

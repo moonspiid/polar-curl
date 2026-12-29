@@ -37,6 +37,19 @@ test('a heavy takeout removes a stationary stone and records the impact', () => 
   assert.equal(target.active, false, 'the target should be taken out');
 });
 
+test('a struck resting stone is set in motion by the collision', () => {
+  const target = createStone('target', 0, 'north', 1, RINK.houseX, RINK.centerY, 0, 0, 0);
+  target.moving = false;
+  const shooter = createStone('shooter', 1, 'cinder', -1, RINK.houseX - 180, RINK.centerY, 480, 0, 0);
+  const stones = [target, shooter];
+  let moved = false;
+  for (let i = 0; i < 120 * 2; i++) {
+    stepStones(stones, 1 / 120, null);
+    if (target.x > RINK.houseX + 2) moved = true;
+  }
+  assert.equal(moved, true, 'the resting target must move after being struck');
+});
+
 test('sweeping lowers friction and straightens the curl', () => {
   const plain = [createStone('a', 0, 'cinder', 1, 180, RINK.centerY, 330, 0, -1)];
   const swept = [createStone('a', 0, 'cinder', 1, 180, RINK.centerY, 330, 0, -1)];
