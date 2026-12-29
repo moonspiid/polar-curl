@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Polar Curl — Magnetic Bonspiel</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #060d17; overflow: hidden; }
+    body { display: grid; place-items: center; }
+    canvas {
+      width: min(100vw, 177.78vh);
+      height: min(100vh, 56.25vw);
+      display: block;
+      cursor: crosshair;
+      box-shadow: 0 0 60px rgba(0,0,0,0.7);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="rink" width="1280" height="720" aria-label="Polar Curl magnetic curling game"></canvas>
+  <script type="module">
+    import { startGame } from './src/game.js';
+    startGame(document.getElementById('rink'));
+  </script>
+</body>
+</html>
