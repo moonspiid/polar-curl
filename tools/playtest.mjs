@@ -61,7 +61,7 @@ try {
   await waitFor(async () => evalJs('window.__POLAR_READY === true'), 20000, 'game ready');
 
   await waitFor(async () => evalJs('__POLAR_STATE.phase === "aim" && __POLAR_STATE.deliveryIndex === 1'), 20000, 'player turn');
-  const initial = await evalJs('({phase: __POLAR_STATE.phase, end: __POLAR_STATE.end, deliveries: __POLAR_STATE.deliveryIndex})');
+  const initial = await evalJs('({phase: __POLAR_STATE.phase, end: __POLAR_STATE.end, deliveries: __POLAR_STATE.deliveryIndex, muted: __POLAR_STATE.muted})');
   console.log('initial player turn:', initial);
 
   // Mouse aim on the house, select takeout weight, flip polarity to repel, curl right.

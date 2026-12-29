@@ -194,7 +194,9 @@ export function startGame(canvas) {
   const seed = Number(params.get('seed')) || 20261229;
   const state = createMatch(seed);
   const audio = createAudio();
-  audio.setMuted(true);
+  const presetMode = params.has('shot');
+  state.muted = presetMode;
+  audio.setMuted(presetMode);
 
   let acc = 0;
   let deliveryElapsed = 0;
