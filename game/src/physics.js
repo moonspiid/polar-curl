@@ -135,7 +135,7 @@ export function stepStones(stones, dt = PHYSICS.dt, events = null, sweep = null)
     if (s.y < RINK.top + r || s.y > RINK.bottom - r || s.x > RINK.right || s.x < RINK.left) {
       s.active = false;
       s.moving = false;
-      if (events) events.push({ type: 'out', x: s.x, y: s.y, team: s.team, dt });
+      if (events) events.push({ type: 'out', x: s.x, y: s.y, vx: s.vx, vy: s.vy, team: s.team, polarity: s.polarity, id: s.id, dt });
     }
   }
 
@@ -145,7 +145,7 @@ export function stepStones(stones, dt = PHYSICS.dt, events = null, sweep = null)
     const r = RINK.stoneR;
     if (s.y < RINK.top + r || s.y > RINK.bottom - r || s.x > RINK.right || s.x < RINK.left) {
       s.active = false;
-      if (events) events.push({ type: 'out', x: s.x, y: s.y, team: s.team, dt });
+      if (events) events.push({ type: 'out', x: s.x, y: s.y, vx: s.vx, vy: s.vy, team: s.team, polarity: s.polarity, id: s.id, dt });
     }
   }
 

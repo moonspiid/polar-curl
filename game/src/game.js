@@ -5,7 +5,7 @@ import { createMatch, currentTeam, createDelivery, launchStone, finishDelivery, 
 import { chooseAIShot } from './ai.js';
 import { scoreEnd } from './scoring.js';
 import { drawEnvironment, drawSheetMarkings } from './render-ice.js';
-import { drawPolarityHalos, drawMagnetArcs, drawStones, drawBrushTrail, drawParticles, drawShockwaves, addImpactParticles, addSweepSparks, updateEffects } from './render-effects.js';
+import { drawPolarityHalos, drawMagnetArcs, drawStones, drawBrushTrail, drawParticles, drawShockwaves, addImpactParticles, addSweepSparks, addEjectedStone, updateEffects } from './render-effects.js';
 import { drawTopHud, drawLineScore, drawActionBanner, drawBottomControls, drawEndOverlay } from './render-hud.js';
 import { createAudio } from './audio.js';
 import { installInput } from './input.js';
@@ -29,7 +29,7 @@ function render(ctx, state) {
     drawMagnetArcs(ctx, state.stones, state.clock);
     drawShockwaves(ctx, state.shockwaves);
   }
-  drawStones(ctx, state, { halos: !clean, sweeper: state.sweeping || state.presentation?.sweeper });
+  drawStones(ctx, state, { halos: !clean, sweeper: state.sweeping || state.presentation?.sweeper, transient: !clean });
   if (!clean) drawParticles(ctx, state.particles);
   ctx.restore();
   drawTopHud(ctx, state);
@@ -47,6 +47,8 @@ function processEvents(state, events, audio) {
       audio.impact(e.impulse);
       state.stats.impacts++;
       if (e.impulse > 150) bigImpacts++;
+    } else if (e.type === 'out') {
+      addEjectedStone(state, e);
     }
   }
   if (bigImpacts >= 2) {
@@ -84,10 +86,21 @@ export function runScriptedDelivery(state, opts, cfg = {}) {
     acc += PHYSICS.dt;
     state.clock += PHYSICS.dt;
   }
-  for (const e of events) if (e.type === 'impact' && e.impulse > 90) addImpactParticles(state, e.x, e.y, e.impulse);
+  for (const e of events) {
+    if (e.type === 'impact' && e.impulse > 90) addImpactParticles(state, e.x, e.y, e.impulse);
+    else if (e.type === 'out') addEjectedStone(state, e);
+  }
   state.activeStone = null;
   state.deliveryIndex++;
   return { delivery, events, time: acc, impactFound };
+}
+
+function clearTransients(state) {
+  state.ejected = [];
+  state.shockwaves = [];
+  state.particles = [];
+  state.brushMarks = [];
+  state.shake = 0;
 }
 
 export function setupShot(state, shot) {
@@ -99,6 +112,7 @@ export function setupShot(state, shot) {
   state.readyStone = null;
   state.shockwaves = [];
   state.particles = [];
+  state.ejected = [];
   state.brushMarks = [];
 
   if (shot === 1) {
@@ -127,30 +141,38 @@ export function setupShot(state, shot) {
     state.aimY = 368;
     const predicted = simulateDelivery(state, createDelivery(state, { team: 'cinder', weightIndex: 1, aimY: 368, polarity: 1, curlSign: -1 }));
     state.predictedPath = predicted.path;
+    clearTransients(state);
     state.banner = { title: 'LINE UP THE ARC', sub: 'OPPOSITES ATTRACT · SAME REPEL', until: 9999 };
     return;
   }
 
   if (shot === 2) {
-    // Two north stones struck and visibly ejected with motion streaks.
+    // Genuine double takeout: two north stones are struck and leave the sheet
+    // ('out' events from the real physics engine) in opposite directions.
     state.end = 4;
     state.hammer = 'cinder';
     state.scores = { cinder: 2, north: 2 };
     state.lineScore = { cinder: [1, 0, 1, 0, 0, 0], north: [0, 1, 1, 0, 0, 0] };
-    runScriptedDelivery(state, { team: 'north', weightIndex: 1, aimY: 335, polarity: 1, curlSign: -1 });
-    runScriptedDelivery(state, { team: 'north', weightIndex: 1, aimY: 362, polarity: 1, curlSign: -1 });
+    runScriptedDelivery(state, { team: 'north', weightIndex: 1, aimY: 340, polarity: 1, curlSign: -1 });
+    runScriptedDelivery(state, { team: 'north', weightIndex: 1, aimY: 360, polarity: -1, curlSign: 1 });
     const hit = runScriptedDelivery(
       state,
-      { team: 'cinder', weightIndex: 3, aimY: 336, polarity: 1, curlSign: 1 },
-      { stopAtImpact: true, afterImpact: 0.72, maxTime: 6 },
+      { team: 'cinder', weightIndex: 3, aimY: 315, polarity: 1, curlSign: 1 },
+      { maxTime: 8 },
     );
-    const impact = hit.events.find((e) => e.type === 'impact' && e.impulse > 130);
-    const ix = impact ? impact.x : 990;
-    const iy = impact ? impact.y : 360;
+    const impacts = hit.events.filter((e) => e.type === 'impact' && e.impulse > 130);
+    const outs = hit.events.filter((e) => e.type === 'out' && e.team === 'north');
+    state.stats.impacts += impacts.length;
+    for (const e of impacts) state.stats.takeouts++;
+    // Let the ejections travel visibly past the boards and the shockwaves bloom.
+    for (let i = 0; i < 17; i++) updateEffects(state, 1 / 60);
     state.phase = 'delivery';
     state.camera = { zoom: 1, cx: 640, cy: 360 };
-    state.shockwaves.push({ x: ix, y: iy, age: 0.26, life: 0.9, maxR: 150, color: '#ffd98a' });
-    state.banner = { title: 'DOUBLE TAKEOUT!', sub: 'TWO STONES EJECTED · MAGNETIC HIT', until: 9999 };
+    state.banner = {
+      title: 'DOUBLE TAKEOUT!',
+      sub: `${outs.length} STONES EJECTED · MAGNETIC HIT`,
+      until: 9999,
+    };
     return;
   }
 
@@ -167,6 +189,7 @@ export function setupShot(state, shot) {
     state.particles = [];
     state.brushMarks = [];
     state.shockwaves = [];
+    state.ejected = [];
     const sweeping = runScriptedDelivery(
       state,
       { team: 'north', weightIndex: 1, aimY: 358, polarity: 1, curlSign: 1 },
@@ -219,6 +242,7 @@ export function setupShot(state, shot) {
   state.presentation.cleanFinal = true;
   state.camera = { zoom: 1, cx: 640, cy: 360 };
   state.banner = null;
+  clearTransients(state);
 }
 
 export function startGame(canvas) {
@@ -247,6 +271,7 @@ export function startGame(canvas) {
     setupShot(state, Number(params.get('shot')) || 1);
     render(ctx, state);
     window.__POLAR_READY = true;
+    window.__POLAR_STATE = state;
     return state;
   }
 
