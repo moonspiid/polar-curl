@@ -11,9 +11,9 @@ function buildIceTexture() {
   c.height = RINK.bottom - RINK.top;
   const g = c.getContext('2d');
   const grad = g.createLinearGradient(0, 0, c.width, c.height);
-  grad.addColorStop(0, '#dcebf5');
-  grad.addColorStop(0.45, '#c9dfee');
-  grad.addColorStop(1, '#b8d3e7');
+  grad.addColorStop(0, '#bdd6e8');
+  grad.addColorStop(0.45, '#a9c7dd');
+  grad.addColorStop(1, '#95b6d0');
   g.fillStyle = grad;
   g.fillRect(0, 0, c.width, c.height);
 
@@ -23,14 +23,14 @@ function buildIceTexture() {
     const x = rng() * c.width;
     const y = rng() * c.height;
     const r = 0.6 + rng() * 1.2;
-    g.fillStyle = rng() > 0.5 ? 'rgba(255,255,255,0.55)' : 'rgba(90,145,190,0.14)';
+    g.fillStyle = rng() > 0.5 ? 'rgba(255,255,255,0.45)' : 'rgba(45,100,145,0.16)';
     g.beginPath();
     g.arc(x, y, r, 0, Math.PI * 2);
     g.fill();
   }
   // Long vertical sheen bands (arena light reflected in the pebble).
   for (let i = 0; i < 9; i++) {
-    g.fillStyle = `rgba(255,255,255,${0.035 + (i % 2) * 0.03})`;
+    g.fillStyle = `rgba(255,255,255,${0.012 + (i % 2) * 0.012})`;
     g.fillRect(i * (c.width / 9), 0, c.width / 18, c.height);
   }
   // Fine horizontal resurfacing passes.
@@ -134,6 +134,29 @@ function drawAurora(ctx, clock, alphaScale = 1) {
       ctx.beginPath();
       ctx.moveTo(x, r.y + wave);
       ctx.lineTo(x + Math.sin(t + x * 0.01) * 5, r.y + wave + len);
+      ctx.stroke();
+    }
+  }
+  // Vertical northern-light curtains flowing down the left and right arena rims.
+  for (const side of [0, 1]) {
+    const xBase = side === 0 ? 22 : VIEW.width - 22;
+    for (let k = 0; k < 3; k++) {
+      const t = clock * (0.35 + k * 0.1) + k * 1.9 + side * 2.4;
+      const g = ctx.createLinearGradient(xBase, 90, xBase, 660);
+      g.addColorStop(0, 'rgba(70,250,195,0.34)');
+      g.addColorStop(0.45, k === 1 ? 'rgba(90,200,255,0.3)' : 'rgba(80,245,195,0.26)');
+      g.addColorStop(0.8, 'rgba(165,115,255,0.24)');
+      g.addColorStop(1, 'rgba(70,250,195,0)');
+      ctx.strokeStyle = g;
+      ctx.globalAlpha = alphaScale * 0.8;
+      ctx.lineWidth = 10 + k * 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let y = 90; y <= 660; y += 22) {
+        const x = xBase + (k - 1) * 14 + Math.sin(y * 0.013 + t) * 9;
+        if (y === 90) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
       ctx.stroke();
     }
   }
