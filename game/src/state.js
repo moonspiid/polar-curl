@@ -39,7 +39,7 @@ export function createMatch(seed = 20261229) {
     aiThinking: false,
     predictedPath: null,
     presentation: { cleanFinal: false, sweeper: false, showReady: false },
-    ui: { mute: { x: 276, y: 15, w: 108, h: 52 } },
+    ui: { mute: { x: 276, y: 10, w: 126, h: 44 } },
   };
   return state;
 }

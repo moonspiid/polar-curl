@@ -2,7 +2,9 @@
 import { VIEW, TEAMS, POLARITY, WEIGHTS, ENDS, clamp } from './config.js';
 import { currentTeam } from './state.js';
 
-export const HUD = { top: 82, strip: 24, bottom: 668, bannerTop: 584, bannerBottom: 664 };
+// HUD occupies only the margins above/below the arena: the sheet (y 152..568) and its
+// boards (y 130..590) are never overlapped by any HUD element or banner.
+export const HUD = { top: 64, strip: 20, bottom: 664, bannerTop: 596, bannerBottom: 656 };
 
 function box(ctx, x, y, w, h, fill, stroke, radius = 10) {
   ctx.beginPath();
@@ -35,20 +37,20 @@ export function drawTopHud(ctx, state) {
   ctx.beginPath();
   ctx.arc(38, 34, 9, 0, Math.PI * 2);
   ctx.fill();
-  text(ctx, 'CINDER', 55, 27, 18, '#ffd0c4', 900);
-  text(ctx, 'YOU', 55, 53, 12, '#ff9f8d', 700);
-  text(ctx, String(state.scores.cinder), 220, 41, 52, '#ffffff', 900, 'right');
+  text(ctx, 'CINDER', 55, 21, 16, '#ffd0c4', 900);
+  text(ctx, 'YOU', 55, 44, 11, '#ff9f8d', 700);
+  text(ctx, String(state.scores.cinder), 220, 33, 40, '#ffffff', 900, 'right');
 
-  text(ctx, `END ${state.end} / ${state.endTotal}`, 640, 24, 23, '#f5d38a', 900, 'center');
+  text(ctx, `END ${state.end} / ${state.endTotal}`, 640, 18, 19, '#f5d38a', 900, 'center');
   ctx.fillStyle = TEAMS[state.hammer].body;
   ctx.beginPath();
-  ctx.arc(540, 59, 7, 0, Math.PI * 2);
+  ctx.arc(548, 46, 6, 0, Math.PI * 2);
   ctx.fill();
-  text(ctx, `HAMMER  ${TEAMS[state.hammer].name}`, 556, 60, 15, '#e8f1fb', 800, 'left');
+  text(ctx, `HAMMER  ${TEAMS[state.hammer].name}`, 562, 47, 12, '#e8f1fb', 800, 'left');
 
-  text(ctx, String(state.scores.north), 1060, 41, 52, '#ffffff', 900, 'left');
-  text(ctx, 'NORTH', 1226, 27, 18, '#bfe5ff', 900, 'right');
-  text(ctx, 'AI SKIP', 1226, 53, 12, '#7cc8ff', 700, 'right');
+  text(ctx, String(state.scores.north), 1060, 33, 40, '#ffffff', 900, 'left');
+  text(ctx, 'NORTH', 1226, 21, 16, '#bfe5ff', 900, 'right');
+  text(ctx, 'AI SKIP', 1226, 44, 11, '#7cc8ff', 700, 'right');
   ctx.fillStyle = TEAMS.north.body;
   ctx.beginPath();
   ctx.arc(1246, 34, 9, 0, Math.PI * 2);
@@ -116,9 +118,9 @@ export function drawActionBanner(ctx, state) {
   ctx.save();
   ctx.globalAlpha = fade;
   // Dark plate: subtitles and headline stay crisp, no black outline spikes on the ice.
-  box(ctx, 260, HUD.bannerTop, 760, HUD.bannerBottom - HUD.bannerTop, 'rgba(7,16,29,0.94)', '#d9a44f', 12);
-  text(ctx, b.title, 640, HUD.bannerTop + 31, 40, '#fff3cf', 900, 'center');
-  if (b.sub) text(ctx, b.sub, 640, HUD.bannerTop + 66, 16, '#f5c977', 800, 'center');
+  box(ctx, 300, HUD.bannerTop, 680, HUD.bannerBottom - HUD.bannerTop, 'rgba(7,16,29,0.94)', '#d9a44f', 10);
+  text(ctx, b.title, 640, HUD.bannerTop + 23, 29, '#fff3cf', 900, 'center');
+  if (b.sub) text(ctx, b.sub, 640, HUD.bannerTop + 48, 13, '#f5c977', 800, 'center');
   ctx.restore();
 }
 

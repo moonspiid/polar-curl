@@ -12,12 +12,14 @@ import { installInput } from './input.js';
 
 function render(ctx, state) {
   ctx.clearRect(0, 0, VIEW.width, VIEW.height);
-  const shakeX = state.shake ? (Math.sin(state.clock * 91) * state.shake) : 0;
-  const shakeY = state.shake ? (Math.cos(state.clock * 77) * state.shake) : 0;
+  // Full-sheet framing: the entire rink, boards and house stay inside the frame at all times.
+  // Only a tiny impact shake is allowed; camera zoom/pan never crops the sheet.
+  const shake = clamp(state.shake || 0, 0, 4);
+  const shakeX = shake ? Math.sin(state.clock * 91) * shake : 0;
+  const shakeY = shake ? Math.cos(state.clock * 77) * shake : 0;
   ctx.save();
-  ctx.translate(VIEW.width / 2 + shakeX, 360 + shakeY);
-  ctx.scale(state.camera.zoom, state.camera.zoom);
-  ctx.translate(-state.camera.cx, -state.camera.cy);
+  ctx.translate(VIEW.width / 2 + shakeX, VIEW.height / 2 + shakeY);
+  ctx.translate(-VIEW.width / 2, -VIEW.height / 2);
   const clean = Boolean(state.presentation?.cleanFinal);
   drawEnvironment(ctx, state);
   drawSheetMarkings(ctx, state);
@@ -146,7 +148,7 @@ export function setupShot(state, shot) {
     const ix = impact ? impact.x : 990;
     const iy = impact ? impact.y : 360;
     state.phase = 'delivery';
-    state.camera = { zoom: 1.15, cx: 790, cy: 360 };
+    state.camera = { zoom: 1, cx: 640, cy: 360 };
     state.shockwaves.push({ x: ix, y: iy, age: 0.26, life: 0.9, maxR: 150, color: '#ffd98a' });
     state.banner = { title: 'DOUBLE TAKEOUT!', sub: 'TWO STONES EJECTED · MAGNETIC HIT', until: 9999 };
     return;
@@ -174,7 +176,7 @@ export function setupShot(state, shot) {
     state.phase = 'delivery';
     state.sweeping = true;
     state.presentation.sweeper = true;
-    state.camera = { zoom: 1.26, cx: 760, cy: 360 };
+    state.camera = { zoom: 1, cx: 640, cy: 360 };
     state.banner = { title: 'SWEEP THE ARC', sub: 'BRUSH LANE STRAIGHTENS THE CURL', until: 9999 };
     return;
   }
