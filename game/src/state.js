@@ -29,6 +29,7 @@ export function createMatch(seed = 20261229) {
     effects: [],
     particles: [],
     shockwaves: [],
+    ejected: [],
     brushMarks: [],
     settlementTimer: 0,
     clock: 0,
@@ -39,7 +40,7 @@ export function createMatch(seed = 20261229) {
     aiThinking: false,
     predictedPath: null,
     presentation: { cleanFinal: false, sweeper: false, showReady: false },
-    ui: { mute: { x: 276, y: 10, w: 126, h: 44 } },
+    ui: { mute: { x: 280, y: 9, w: 118, h: 42 } },
   };
   return state;
 }

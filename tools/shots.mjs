@@ -1,4 +1,5 @@
-// Real Chrome CDP capture of Polar Curl's four genuine screenshot presets.
+// Real Chrome CDP capture of Polar Curl's four genuine 1280x720 screenshot presets.
+// Verifies dimensions, size and the real engine state behind each capture.
 import { spawn } from 'node:child_process';
 import { writeFileSync, mkdirSync, statSync, openSync } from 'node:fs';
 import { join } from 'node:path';
@@ -6,14 +7,27 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const shots = [
-  { n: 1, file: '1-full-sheet.jpg' },
-  { n: 2, file: '2-magnet-takeout.jpg' },
-  { n: 3, file: '3-sweep-arc.jpg' },
-  { n: 4, file: '4-final-scorecard.jpg' },
+  { n: 1, file: '1-full-sheet.jpg', label: 'aiming' },
+  { n: 2, file: '2-magnet-takeout.jpg', label: 'double ejection' },
+  { n: 3, file: '3-sweep-arc.jpg', label: 'sweeping' },
+  { n: 4, file: '4-final-scorecard.jpg', label: 'victory' },
 ];
 const port = process.env.CDP_PORT || '9233';
 const serverPort = process.env.GAME_PORT || '8091';
 const consoleErrors = [];
+
+function jpegSize(buf) {
+  let i = 2;
+  while (i < buf.length - 9) {
+    if (buf[i] !== 0xff) { i++; continue; }
+    const marker = buf[i + 1];
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      return { width: buf.readUInt16BE(i + 7), height: buf.readUInt16BE(i + 5) };
+    }
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  return null;
+}
 
 async function waitFor(fn, ms = 45000, label = 'Chrome/page') {
   const end = Date.now() + ms;
@@ -46,7 +60,6 @@ try {
   const target = await waitFor(async () => {
     const r = await fetch(`http://127.0.0.1:${port}/json/list`);
     const list = await r.json();
-    console.log('CDP targets:', list.length, list.map((t) => t.type).join(','));
     return list.find((t) => t.type === 'page');
   });
   const ws = new WebSocket(target.webSocketDebuggerUrl);
@@ -84,9 +97,23 @@ try {
     }, 20000, `shot ${s.n} ready`);
     await new Promise((r) => setTimeout(r, 350));
     const cap = await send('Page.captureScreenshot', { format: 'jpeg', quality: 90, fromSurface: true });
+    const bytes = Buffer.from(cap.data, 'base64');
     const out = join(root, 'screenshots', s.file);
-    writeFileSync(out, Buffer.from(cap.data, 'base64'));
-    console.log(`${s.file}: ${statSync(out).size} bytes`);
+    writeFileSync(out, bytes);
+    const dim = jpegSize(bytes);
+    const stateExpr = `JSON.stringify({phase:__POLAR_STATE.phase,scores:__POLAR_STATE.scores,
+      active:__POLAR_STATE.stones.filter(s=>s.active).length,ejected:__POLAR_STATE.ejected.length,
+      brush:__POLAR_STATE.brushMarks.length,waves:__POLAR_STATE.shockwaves.length,
+      particles:__POLAR_STATE.particles.length,banner:__POLAR_STATE.banner&&__POLAR_STATE.banner.title,
+      cleanFinal:__POLAR_STATE.presentation.cleanFinal,camera:__POLAR_STATE.camera})`;
+    const st = JSON.parse((await send('Runtime.evaluate', { expression: stateExpr, returnByValue: true })).result.value);
+    console.log(`${s.file} (${s.label}): ${dim?.width}x${dim?.height}, ${bytes.length} bytes | ${JSON.stringify(st)}`);
+    if (!dim || dim.width !== 1280 || dim.height !== 720) throw new Error(`bad dimensions for ${s.file}`);
+    if (bytes.length > 256 * 1024) throw new Error(`image too large for gate: ${s.file}`);
+    if (Math.abs(st.camera.zoom - 1) > 0.001) throw new Error(`camera cropped: ${s.file}`);
+    if (s.n === 2 && st.ejected < 2) throw new Error('shot 2 does not show two real ejections');
+    if (s.n === 3 && st.brush < 1) throw new Error('shot 3 has no brush trail');
+    if (s.n === 4 && st.phase !== 'match') throw new Error('shot 4 is not a real final scorecard');
   }
   console.log('console errors:', consoleErrors.length);
   if (consoleErrors.length) console.log(consoleErrors.join('\n'));
