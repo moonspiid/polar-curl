@@ -105,6 +105,7 @@ try {
       active:__POLAR_STATE.stones.filter(s=>s.active).length,ejected:__POLAR_STATE.ejected.length,
       brush:__POLAR_STATE.brushMarks.length,waves:__POLAR_STATE.shockwaves.length,
       particles:__POLAR_STATE.particles.length,banner:__POLAR_STATE.banner&&__POLAR_STATE.banner.title,
+      activeStoneTeam:__POLAR_STATE.activeStone&&__POLAR_STATE.activeStone.team,
       cleanFinal:__POLAR_STATE.presentation.cleanFinal,camera:__POLAR_STATE.camera})`;
     const st = JSON.parse((await send('Runtime.evaluate', { expression: stateExpr, returnByValue: true })).result.value);
     console.log(`${s.file} (${s.label}): ${dim?.width}x${dim?.height}, ${bytes.length} bytes | ${JSON.stringify(st)}`);
@@ -112,7 +113,7 @@ try {
     if (bytes.length > 256 * 1024) throw new Error(`image too large for gate: ${s.file}`);
     if (Math.abs(st.camera.zoom - 1) > 0.001) throw new Error(`camera cropped: ${s.file}`);
     if (s.n === 2 && st.ejected < 2) throw new Error('shot 2 does not show two real ejections');
-    if (s.n === 3 && st.brush < 1) throw new Error('shot 3 has no brush trail');
+    if (s.n === 3 && (st.brush < 1 || st.activeStoneTeam !== 'cinder')) throw new Error('shot 3 must sweep a Cinder stone with a brush trail');
     if (s.n === 4 && st.phase !== 'match') throw new Error('shot 4 is not a real final scorecard');
   }
   console.log('console errors:', consoleErrors.length);

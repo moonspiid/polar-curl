@@ -273,16 +273,6 @@ function drawIceReflections(ctx, clock) {
     ctx.fillStyle = grad;
     ctx.fillRect(RINK.left, y - 32, RINK.right - RINK.left, 64);
   }
-  // Thin specular glints from the overhead rigs.
-  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 5; i++) {
-    const x = RINK.left + 120 + i * 205 + Math.sin(clock * 0.5 + i) * 12;
-    ctx.beginPath();
-    ctx.moveTo(x, RINK.top + 14);
-    ctx.lineTo(x - 26, RINK.bottom - 14);
-    ctx.stroke();
-  }
   ctx.restore();
 }
 

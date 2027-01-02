@@ -185,15 +185,15 @@ export function drawEndOverlay(ctx, state) {
   box(ctx, 40, 596, 1200, 116, 'rgba(7,16,29,0.96)', '#d9a44f', 12);
 
   const isMatch = state.phase === 'match';
-  text(ctx, isMatch ? 'FINAL SCORECARD' : `END ${state.end} SCORECARD`, 68, 619, 19, '#f5d38a', 900);
+  text(ctx, isMatch ? 'FINAL SCORECARD' : `END ${state.end} SCORECARD`, 68, 616, 17, '#f5d38a', 900);
   if (isMatch) {
     const winner = state.scores.cinder >= state.scores.north ? 'CINDER' : 'NORTH';
-    text(ctx, `${winner} WINS`, 68, 654, 28, '#ffffff', 900);
-    text(ctx, `${state.scores.cinder}  —  ${state.scores.north}`, 68, 686, 25, '#f5d38a', 900);
+    text(ctx, `${winner} WINS`, 68, 642, 24, '#ffffff', 900);
+    text(ctx, `${state.scores.cinder}  —  ${state.scores.north}`, 68, 674, 34, '#f5d38a', 900);
   } else {
     const result = state.lastEnd;
-    text(ctx, result?.winner ? `${TEAMS[result.winner].name} +${result.points}` : 'BLANK END', 68, 654, 25, '#ffffff', 900);
-    text(ctx, `HAMMER: ${TEAMS[state.hammer].name}`, 68, 685, 14, '#f5d38a', 800);
+    text(ctx, result?.winner ? `${TEAMS[result.winner].name} +${result.points}` : 'BLANK END', 68, 642, 24, '#ffffff', 900);
+    text(ctx, `HAMMER: ${TEAMS[state.hammer].name}`, 68, 674, 14, '#f5d38a', 800);
   }
 
   // Compact ends table on the right.
@@ -214,6 +214,6 @@ export function drawEndOverlay(ctx, state) {
     }
     text(ctx, String(state.scores[team]), x0 + 100 + ENDS * colW + 16, y, 20, '#f5d38a', 900, 'center');
   }
-  text(ctx, isMatch ? 'PRESS ENTER TO PLAY AGAIN' : 'PRESS ENTER FOR NEXT END', 68, 704, 10, '#f4c978', 800);
+  text(ctx, isMatch ? 'PRESS ENTER TO PLAY AGAIN' : 'PRESS ENTER FOR NEXT END', 68, 704, 11, '#f4c978', 800);
   ctx.restore();
 }
