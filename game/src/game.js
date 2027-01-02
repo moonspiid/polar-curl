@@ -192,7 +192,7 @@ export function setupShot(state, shot) {
     state.ejected = [];
     const sweeping = runScriptedDelivery(
       state,
-      { team: 'north', weightIndex: 1, aimY: 358, polarity: 1, curlSign: 1 },
+      { team: 'cinder', weightIndex: 1, aimY: 358, polarity: 1, curlSign: 1 },
       { sweepFrom: 0.35, sweepTo: 2.4, maxTime: 2.35 },
     );
     state.activeStone = sweeping.delivery.stone;
